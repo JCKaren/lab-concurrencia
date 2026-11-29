@@ -1,0 +1,36 @@
+services:
+  db:
+    image: postgres:16
+    container_name: lab-db
+    environment:
+      POSTGRES_DB: ${DB_NAME:-concurrencia}
+      POSTGRES_USER: ${DB_USER:-concurrencia}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-lab123}
+    ports:
+      - "5433:5432"           
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 2s  
+      timeout: 3s
+      retries: 15
+
+  init:
+    image: postgres:16         
+    container_name: lab-init
+    depends_on:
+      db:
+        condition: service_healthy  
+    environment:
+      PGHOST: db
+      PGDATABASE: ${DB_NAME:-concurrencia}
+      PGUSER: ${DB_USER:-concurrencia}
+      PGPASSWORD: ${DB_PASSWORD:-lab123}
+    volumes:
+      - ./db:/scripts:ro
+    command: ["psql", "-v", "ON_ERROR_STOP=1", "-f", "/scripts/init.sql"]
+    restart: "no"
+
+volumes:
+  pgdata:
