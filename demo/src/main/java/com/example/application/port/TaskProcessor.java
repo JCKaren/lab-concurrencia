@@ -1,4 +1,4 @@
-package com.example.application;
+package com.example.application.port;
 import com.example.domain.InputTask;
 
 public interface TaskProcessor {

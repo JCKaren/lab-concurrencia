@@ -2,10 +2,10 @@ package com.example.domain;
 
 public enum TaskStatus {
     PENDING,
-    IN_PROGRESS,
+    IN_PROCESS,
     PROCESSED;
 
-    public String dbValue() {
+    public String lowercase() {
         return name().toLowerCase();
     }
 }
