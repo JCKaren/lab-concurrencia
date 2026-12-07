@@ -2,7 +2,6 @@ package com.example.infrastructure.config;
 
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
-import javax.sql.DataSource;
 
 public class DataSourceFactory {
     
@@ -10,7 +9,7 @@ public class DataSourceFactory {
         // Private constructor to prevent instantiation
     }
 
-    public static DataSource create(DatabaseConfig dataBaseConfig) {
+    public static HikariDataSource create(DatabaseConfig dataBaseConfig) {
         HikariConfig hikariConfig = new HikariConfig();
         hikariConfig.setJdbcUrl(dataBaseConfig.jdbcUrl());
         hikariConfig.setUsername(dataBaseConfig.user());

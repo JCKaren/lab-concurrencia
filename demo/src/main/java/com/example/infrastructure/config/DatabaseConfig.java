@@ -3,12 +3,12 @@ package com.example.infrastructure.config;
 public record DatabaseConfig(String host, String port, String name, String user, String password, int poolSize) {
     
     public static DatabaseConfig fromEnv() {
-        String host = System.getenv("DB_HOST");
-        String port = System.getenv("DB_PORT");
-        String name = System.getenv("DB_NAME");
-        String user = System.getenv("DB_USER");
-        String password = System.getenv("DB_PASSWORD");
-        int poolSize = Integer.parseInt(System.getenv("DB_POOL_SIZE"));
+        String host = requiredEnv("DB_HOST");
+        String port = requiredEnv("DB_PORT");
+        String name = requiredEnv("DB_NAME");
+        String user = requiredEnv("DB_USER");
+        String password = requiredEnv("DB_PASSWORD");
+        int poolSize = Integer.parseInt(requiredEnv("DB_POOL_SIZE"));
         return new DatabaseConfig(host, port, name, user, password, poolSize);
     }
 

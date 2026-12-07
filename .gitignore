@@ -1,1 +1,16 @@
 **/target/maven-status/
+**/target/classes/
+**/target/classes/**
+**/target/test-classes/
+**/target/site/
+**/target/surefire-reports/
+**/target/jacoco/
+**/target/javadoc-bundle-options/
+**/target/apidocs/
+**/target/dependency/
+**/target/dependency-maven-plugin/
+**/target/maven-archiver/
+**/target/maven-status/
+**/target/
+
+.env
