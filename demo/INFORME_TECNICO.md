@@ -44,7 +44,6 @@ flowchart TD
     subgraph lApplication["Application layer"]
         lUseCase["Process task use case"]
         lPorts["Repository and service ports"]
-        lProcessor["Uppercase processor"]
     end
     subgraph lDomain["Domain layer"]
         lInput["Input task record"]
@@ -60,7 +59,6 @@ flowchart TD
 
     lMain -->|"wires"| lUseCase
     lUseCase -->|"depends on"| lPorts
-    lUseCase -->|"transforms with"| lProcessor
     lUseCase -->|"uses"| lInput
     lUseCase -->|"creates"| lResult
     lPorts -->|"implemented by"| lJdbc
@@ -78,7 +76,7 @@ Para el diagrama de relaciones entre componentes y el inventario completo, ver [
 
 Cada hilo llama al caso de uso para reclamar una tarea. En modo seguro, el repositorio consulta la fila `pending` de menor ID con `FOR UPDATE SKIP LOCKED`, la cambia a `in_process` y confirma esa transacción corta. Si otro worker ya bloqueó una fila, PostgreSQL la omite y el worker busca otra; así se evita que los workers esperen por la misma tarea.
 
-Después de reclamarla, el worker transforma el texto y abre una segunda transacción para insertar el resultado y cambiar el estado a `processed`. Los workers continúan hasta que no quedan filas pendientes. El reparto depende de la planificación del sistema, el número de hilos y los tiempos de ejecución, por lo que no se espera que cada contenedor procese la misma cantidad.
+Después de reclamarla, el worker abre una segunda transacción para guardar la descripción original como resultado y cambiar el estado a `processed`. Los workers continúan hasta que no quedan filas pendientes. El reparto depende de la planificación del sistema, el número de hilos y los tiempos de ejecución, por lo que no se espera que cada contenedor procese la misma cantidad.
 
 ## 3. Mecanismos contra condiciones de carrera
 
@@ -130,7 +128,7 @@ La restricción `UNIQUE(input_id)` sirve como defensa final frente a resultados 
 - **Records inmutables:** `InputTask`, `ProcessResult` y `DatabaseConfig` representan datos validados e inmutables, reduciendo mutaciones accidentales entre capas.
 - **`TransactionManager` con `ThreadLocal`:** cada hilo obtiene su propia conexión transaccional. `ConnectionBinder` la enlaza durante la transacción y la elimina al finalizar.
 - **Repository:** `InputRepository` y `ResultRepository` separan el caso de uso de las consultas SQL.
-- **Strategy:** `TaskProcessor`, `TransactionGate` y `LogWriter` permiten intercambiar el procesador, el límite de transacciones y el writer seguro/inseguro.
+- **Strategy:** `TransactionGate` y `LogWriter` permiten alternar el límite de transacciones y el writer seguro/inseguro.
 - **Factory:** `DataSourceFactory` encapsula la creación de `HikariDataSource`.
 
 ## 7. Resultados y evidencias
@@ -152,7 +150,7 @@ El log compartido contiene 300 líneas no vacías, sin líneas malformadas ni ID
 
 El reparto desigual es normal: los workers reclaman tareas según disponibilidad y planificación. Los workers emiten un aviso no fatal de SLF4J porque no hay un proveedor de logging configurado; aun así, todos procesaron tareas y terminaron correctamente. El log se abre en modo append, así que para una nueva captura debe comprobarse que no mezcle ejecuciones anteriores. La evidencia de log revisada corresponde a [shared/log.txt](./shared/log.txt).
 
-También se ejecutó `mvn clean test`: cinco pruebas pasaron, incluyendo las pruebas del procesador, el flujo del caso de uso y escrituras concurrentes al archivo. `docker compose config --quiet` también pasó.
+También se ejecutó `mvn clean test`: cuatro pruebas pasaron, incluyendo las pruebas del flujo del caso de uso y escrituras concurrentes al archivo. `docker compose config --quiet` también pasó.
 
 ### Evidencias fotográficas
 
@@ -212,4 +210,4 @@ Guardar primero las evidencias: `docker compose down -v` elimina el volumen de P
 
 ## 10. Conclusión
 
-El modo seguro combina coordinación de filas en PostgreSQL con límites de concurrencia por worker y exclusión mutua sobre el log compartido. La prueba automatizada valida las transformaciones, el flujo de aplicación y la integridad de escrituras entre hilos. La comparación con el modo inseguro demuestra que la restricción `UNIQUE` es una última defensa, no un sustituto de la reclamación atómica de tareas.
+El modo seguro combina coordinación de filas en PostgreSQL con límites de concurrencia por worker y exclusión mutua sobre el log compartido. Las pruebas automatizadas validan el flujo de aplicación y la integridad de escrituras entre hilos. La comparación con el modo inseguro demuestra que la restricción `UNIQUE` es una última defensa, no un sustituto de la reclamación atómica de tareas.

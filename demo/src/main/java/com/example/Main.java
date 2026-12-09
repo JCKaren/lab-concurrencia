@@ -1,9 +1,7 @@
 package com.example;
 
 import com.example.application.ProcessTaskUseCase;
-import com.example.application.processor.UpperCaseProcessor;
 import com.example.application.port.LogWriter;
-import com.example.application.port.TaskProcessor;
 import com.example.application.repository.InputRepository;
 import com.example.application.repository.ResultRepository;
 import com.example.infrastructure.config.DataSourceFactory;
@@ -53,7 +51,6 @@ public class Main {
                     new TransactionManagerImpl(dataSource, connectionProvider, transactionGate);
             InputRepository inputRepository = new InputRepositoryImpl(connectionProvider, useLocks);
             ResultRepository resultRepository = new ResultRepositoryImpl(connectionProvider);
-            TaskProcessor taskProcessor = new UpperCaseProcessor();
             Path logPath = Path.of(environment.require("SHARED_LOG_PATH"));
             LogWriter logWriter = useLocks
                     ? new LockedFileLogWriter(logPath)
@@ -63,7 +60,6 @@ public class Main {
                     transactionManager,
                     inputRepository,
                     resultRepository,
-                    taskProcessor,
                     logWriter,
                     workerId
             );

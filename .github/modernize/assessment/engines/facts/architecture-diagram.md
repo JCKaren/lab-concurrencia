@@ -13,7 +13,6 @@ flowchart TD
         end
         subgraph aApplication["Application layer"]
             aUseCase["Task processing"]
-            aProcessor["Uppercase processor"]
         end
         subgraph aInfrastructure["Infrastructure layer"]
             aPersistence["JDBC and HikariCP"]
@@ -24,7 +23,6 @@ flowchart TD
     aSharedLog["Shared log volume"]
 
     aUseCase -->|"uses domain records"| aRecords
-    aUseCase -->|"processes task"| aProcessor
     aUseCase -->|"stores task and result"| aPersistence
     aPersistence -->|"SQL transactions"| aDatabase
     aUseCase -->|"appends result line"| aFile
@@ -50,7 +48,7 @@ PostgreSQL is the only persistent data service. The `input` table stores work an
 
 ### Key Architectural Decisions
 
-- The application depends on repository, processor, transaction, and log-writer ports; JDBC, PostgreSQL, and file access stay in infrastructure.
+- The application depends on repository, transaction, and log-writer ports; JDBC, PostgreSQL, and file access stay in infrastructure.
 - Database-generated `SERIAL` identifiers avoid coordinating ID generation between workers.
 - PostgreSQL row locking coordinates task claiming across containers; a local semaphore limits each worker's database concurrency.
 
@@ -65,7 +63,6 @@ flowchart LR
     end
     subgraph cApplication["Application"]
         cUseCase["Process task use case"]
-        cProcessor["Task processor"]
         cPorts["Application ports"]
     end
     subgraph cPersistence["Persistence infrastructure"]
@@ -85,7 +82,6 @@ flowchart LR
     cMain -->|"starts worker threads"| cExecutor
     cExecutor -->|"invokes"| cUseCase
     cUseCase -->|"uses"| cPorts
-    cUseCase -->|"transforms input"| cProcessor
     cPorts -->|"implemented by"| cInputRepo
     cPorts -->|"implemented by"| cResultRepo
     cUseCase -->|"runs short transactions"| cTx
@@ -104,7 +100,6 @@ flowchart LR
 |---|---|---|---|
 | `Main` | Runtime | Composition root | Loads configuration and wires infrastructure, use case, and threads |
 | `ProcessTaskUseCase` | Application | Use case | Claims a task, transforms it, saves its result, updates status, and logs |
-| `UpperCaseProcessor` | Application | Strategy | Converts task descriptions to uppercase |
 | `InputRepository` | Application | Port | Defines pending-task lookup and status updates |
 | `ResultRepository` | Application | Port | Defines result persistence |
 | `TransactionManager` | Application | Port | Defines transactional execution |

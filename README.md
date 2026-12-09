@@ -40,7 +40,7 @@ mvn clean test
 mvn clean package
 ```
 
-El proyecto incluye pruebas unitarias del procesador y del caso de uso, además de una prueba concurrente del escritor de archivo. El JAR ejecutable se genera en `demo/target/demo-1.0-SNAPSHOT.jar`.
+El proyecto incluye pruebas unitarias del caso de uso y una prueba concurrente del escritor de archivo. El JAR ejecutable se genera en `demo/target/demo-1.0-SNAPSHOT.jar`.
 
 ## Ejecutar con Docker Compose
 

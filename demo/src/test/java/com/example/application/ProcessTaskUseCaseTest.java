@@ -1,9 +1,7 @@
 package com.example.application;
 
 import com.example.application.port.LogWriter;
-import com.example.application.port.TaskProcessor;
 import com.example.application.port.TransactionManager;
-import com.example.application.processor.UpperCaseProcessor;
 import com.example.application.repository.InputRepository;
 import com.example.application.repository.ResultRepository;
 import com.example.domain.InputTask;
@@ -42,7 +40,7 @@ class ProcessTaskUseCaseTest {
         assertEquals(3, transactionManager.invocations());
 
         assertEquals(List.of(TaskStatus.IN_PROCESS, TaskStatus.PROCESSED), inputRepository.statusHistory(12));
-        assertEquals(List.of(new ProcessResult(12, "worker-test", "HELLO TASK")), resultRepository.results());
+        assertEquals(List.of(new ProcessResult(12, "worker-test", "hello task")), resultRepository.results());
         assertEquals(List.of("result=1 input=12 worker=worker-test"), logs);
     }
 
@@ -89,12 +87,10 @@ class ProcessTaskUseCaseTest {
             LogWriter logWriter,
             DirectTransactionManager transactionManager
     ) {
-        TaskProcessor processor = new UpperCaseProcessor();
         return new ProcessTaskUseCase(
                 transactionManager,
                 inputRepository,
                 resultRepository,
-                processor,
                 logWriter,
                 "worker-test"
         );
