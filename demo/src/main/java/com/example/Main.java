@@ -1,6 +1,6 @@
 package com.example;
 
-import com.example.application.ProcessTaskUserCase;
+import com.example.application.ProcessTaskUseCase;
 import com.example.application.processor.UpperCaseProcessor;
 import com.example.application.port.LogWriter;
 import com.example.application.port.TaskProcessor;
@@ -13,8 +13,8 @@ import com.example.infrastructure.file.LockedFileLogWriter;
 import com.example.infrastructure.file.UnlockedFileLogWriter;
 import com.example.infrastructure.persistence.ConnectionProviderImpl;
 import com.example.infrastructure.persistence.SemaphoreTransactionGate;
-import com.example.infrastructure.persistence.TransactionManagerImpl;
 import com.example.infrastructure.persistence.TransactionGate;
+import com.example.infrastructure.persistence.TransactionManagerImpl;
 import com.example.infrastructure.persistence.UnrestrictedTransactionGate;
 import com.example.infrastructure.persistence.repositoryimpl.InputRepositoryImpl;
 import com.example.infrastructure.persistence.repositoryimpl.ResultRepositoryImpl;
@@ -29,6 +29,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public class Main {
     public static void main(String[] args) {
@@ -58,7 +59,7 @@ public class Main {
                     ? new LockedFileLogWriter(logPath)
                     : new UnlockedFileLogWriter(logPath);
 
-            ProcessTaskUserCase useCase = new ProcessTaskUserCase(
+            ProcessTaskUseCase useCase = new ProcessTaskUseCase(
                     transactionManager,
                     inputRepository,
                     resultRepository,
@@ -78,43 +79,50 @@ public class Main {
         }
     }
 
-    private static int processConcurrently(ProcessTaskUserCase useCase, int workerThreads) {
+    private static int processConcurrently(ProcessTaskUseCase useCase, int workerThreads) {
         ExecutorService executor = Executors.newFixedThreadPool(workerThreads);
+        AtomicInteger processedCount = new AtomicInteger();
         try {
-            List<Future<Integer>> results = new ArrayList<>(workerThreads);
+            List<Future<?>> results = new ArrayList<>(workerThreads);
             for (int i = 0; i < workerThreads; i++) {
                 results.add(executor.submit(() -> {
-                    int processed = 0;
                     while (useCase.processNext()) {
-                        processed++;
+                        processedCount.incrementAndGet();
                     }
-                    return processed;
                 }));
             }
 
             executor.shutdown();
-            int totalProcessed = 0;
-            for (Future<Integer> result : results) {
-                totalProcessed += result.get();
-            }
             if (!executor.awaitTermination(1, TimeUnit.MINUTES)) {
-                throw new IllegalStateException("Los hilos del worker no terminaron dentro del tiempo esperado");
+                executor.shutdownNow();
+                if (!executor.awaitTermination(1, TimeUnit.MINUTES)) {
+                    throw new IllegalStateException("Los hilos del worker no pudieron detenerse");
+                }
+                throw new IllegalStateException("Los hilos del worker excedieron el tiempo esperado");
             }
-            return totalProcessed;
+
+            List<Throwable> failures = new ArrayList<>();
+            for (Future<?> result : results) {
+                try {
+                    result.get();
+                } catch (ExecutionException e) {
+                    failures.add(e.getCause() == null ? e : e.getCause());
+                }
+            }
+            if (!failures.isEmpty()) {
+                IllegalStateException failure = new IllegalStateException(
+                        "Fallaron " + failures.size() + " hilo(s) del worker; se completaron "
+                                + processedCount.get() + " tareas antes del error",
+                        failures.get(0)
+                );
+                failures.stream().skip(1).forEach(failure::addSuppressed);
+                throw failure;
+            }
+            return processedCount.get();
         } catch (InterruptedException e) {
             executor.shutdownNow();
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Ejecución del worker interrumpida", e);
-        } catch (ExecutionException e) {
-            executor.shutdownNow();
-            Throwable cause = e.getCause();
-            if (cause instanceof RuntimeException runtimeException) {
-                throw runtimeException;
-            }
-            if (cause instanceof Error error) {
-                throw error;
-            }
-            throw new IllegalStateException("Falló un hilo del worker", cause);
         } finally {
             if (!executor.isTerminated()) {
                 executor.shutdownNow();

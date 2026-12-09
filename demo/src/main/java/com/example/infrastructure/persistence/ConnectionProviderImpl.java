@@ -2,7 +2,7 @@ package com.example.infrastructure.persistence;
 
 import java.sql.Connection;
 
-public class ConnectionProviderImpl implements ConnectionProvider {
+public class ConnectionProviderImpl implements ConnectionProvider, ConnectionBinder {
 
     private final ThreadLocal<Connection> connectionThreadLocal = new ThreadLocal<>();
 
@@ -15,14 +15,16 @@ public class ConnectionProviderImpl implements ConnectionProvider {
         return connection;
     }
 
-    void bind(Connection connection){
-        if(connectionThreadLocal.get() != null){
+    @Override
+    public void bind(Connection connection) {
+        if (connectionThreadLocal.get() != null) {
             throw new IllegalStateException("Ya hay una conexión asociada al hilo actual");
         }
         connectionThreadLocal.set(connection);
     }
-    
-    void unbind(){
+
+    @Override
+    public void unbind() {
         connectionThreadLocal.remove();
     }
 }

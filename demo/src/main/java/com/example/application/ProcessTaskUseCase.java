@@ -7,12 +7,11 @@ import com.example.application.repository.ResultRepository;
 import com.example.domain.InputTask;
 import com.example.domain.ProcessResult;
 import com.example.domain.TaskStatus;
+import com.example.application.port.LogWriter;
 
 import java.util.Optional;
 
-import com.example.application.port.LogWriter;
-
-public class ProcessTaskUserCase {
+public class ProcessTaskUseCase {
     private final TransactionManager transactionManager;
     private final InputRepository inputRepository;
     private final ResultRepository resultRepository;
@@ -20,9 +19,9 @@ public class ProcessTaskUserCase {
     private final LogWriter logWriter;
     private final String workerId;
 
-    public ProcessTaskUserCase(TransactionManager transactionManager, InputRepository inputRepository,
-                               ResultRepository resultRepository, TaskProcessor taskProcessor,
-                               LogWriter logWriter, String workerId) {
+    public ProcessTaskUseCase(TransactionManager transactionManager, InputRepository inputRepository,
+                              ResultRepository resultRepository, TaskProcessor taskProcessor,
+                              LogWriter logWriter, String workerId) {
         this.transactionManager = transactionManager;
         this.inputRepository = inputRepository;
         this.resultRepository = resultRepository;

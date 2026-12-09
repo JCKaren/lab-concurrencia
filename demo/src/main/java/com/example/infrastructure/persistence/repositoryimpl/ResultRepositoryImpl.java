@@ -29,7 +29,9 @@ public class ResultRepositoryImpl implements ResultRepository {
             statement.setString(2, result.workerId());
             statement.setString(3, result.result());
             try (ResultSet resultSet = statement.executeQuery()) {
-                resultSet.next();
+                if (!resultSet.next()) {
+                    throw new SQLException("La inserción no devolvió el id generado");
+                }
                 return resultSet.getInt("id");
             }
         } catch (SQLException e) {

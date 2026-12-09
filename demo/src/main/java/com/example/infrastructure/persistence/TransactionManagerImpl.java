@@ -10,13 +10,13 @@ import java.util.function.Supplier;
 public class TransactionManagerImpl implements TransactionManager {
 
     private final DataSource dataSource;
-    private final ConnectionProviderImpl connectionProviderImpl;
+    private final ConnectionBinder connectionBinder;
     private final TransactionGate transactionGate;
 
-    public TransactionManagerImpl(DataSource dataSource, ConnectionProviderImpl connectionProviderImpl,
+    public TransactionManagerImpl(DataSource dataSource, ConnectionBinder connectionBinder,
                                   TransactionGate transactionGate) {
         this.dataSource = dataSource;
-        this.connectionProviderImpl = connectionProviderImpl;
+        this.connectionBinder = connectionBinder;
         this.transactionGate = transactionGate;
     }
 
@@ -25,18 +25,20 @@ public class TransactionManagerImpl implements TransactionManager {
         transactionGate.acquire();
         try {
             try (Connection connection = dataSource.getConnection()) {
-                connectionProviderImpl.bind(connection);
+                connectionBinder.bind(connection);
+                Throwable transactionFailure = null;
                 try {
                     connection.setAutoCommit(false);
                     T result = work.get();
                     connection.commit();
                     return result;
-                } catch (SQLException | RuntimeException e) {
+                } catch (SQLException | RuntimeException | Error e) {
+                    transactionFailure = e;
                     rollback(connection, e);
                     throw e;
                 } finally {
-                    connectionProviderImpl.unbind();
-                    connection.setAutoCommit(true);
+                    connectionBinder.unbind();
+                    restoreAutoCommit(connection, transactionFailure);
                 }
             } catch (SQLException e) {
                 throw new RuntimeException("Error al ejecutar la transacción", e);
@@ -46,12 +48,23 @@ public class TransactionManagerImpl implements TransactionManager {
         }
     }
 
-    private void rollback(Connection connection, Exception e) {
+    private void rollback(Connection connection, Throwable transactionFailure) {
         try {
             connection.rollback();
         } catch (SQLException sqlException) {
-            sqlException.addSuppressed(e);
-            throw new RuntimeException("Error durante rollback", sqlException);
+            transactionFailure.addSuppressed(sqlException);
+        }
+    }
+
+    private void restoreAutoCommit(Connection connection, Throwable transactionFailure) {
+        try {
+            connection.setAutoCommit(true);
+        } catch (SQLException cleanupFailure) {
+            if (transactionFailure != null) {
+                transactionFailure.addSuppressed(cleanupFailure);
+                return;
+            }
+            throw new RuntimeException("No se pudo restaurar el modo auto-commit", cleanupFailure);
         }
     }
 }
