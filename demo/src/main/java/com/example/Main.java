@@ -17,6 +17,14 @@ import com.example.infrastructure.persistence.repositoryimpl.ResultRepositoryImp
 import com.zaxxer.hikari.HikariDataSource;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 
 public class Main {
     public static void main(String[] args) {
@@ -25,11 +33,16 @@ public class Main {
                 "WORKER_ID",
                 environment.getOrDefault("HOSTNAME", "worker-local")
         );
+        int workerThreads = environment.requirePositiveInt("WORKER_THREADS");
+        Semaphore transactionSemaphore = new Semaphore(
+                environment.requirePositiveInt("DB_MAX_CONCURRENT_TRANSACTIONS"),
+                true
+        );
 
         try (HikariDataSource dataSource = DataSourceFactory.create(DatabaseConfig.from(environment))) {
             ConnectionProviderImpl connectionProvider = new ConnectionProviderImpl();
             TransactionManagerImpl transactionManager =
-                    new TransactionManagerImpl(dataSource, connectionProvider);
+                    new TransactionManagerImpl(dataSource, connectionProvider, transactionSemaphore);
             InputRepository inputRepository = new InputRepositoryImpl(connectionProvider);
             ResultRepository resultRepository = new ResultRepositoryImpl(connectionProvider);
             TaskProcessor taskProcessor = new UpperCaseProcessor();
@@ -44,11 +57,52 @@ public class Main {
                     workerId
             );
 
-            int processed = 0;
-            while (useCase.processNext()) {
-                processed++;
+            int processed = processConcurrently(useCase, workerThreads);
+            System.out.printf("worker=%s threads=%d processed | %d%n", workerId, workerThreads, processed);
+        }
+    }
+
+    private static int processConcurrently(ProcessTaskUserCase useCase, int workerThreads) {
+        ExecutorService executor = Executors.newFixedThreadPool(workerThreads);
+        try {
+            List<Future<Integer>> results = new ArrayList<>(workerThreads);
+            for (int i = 0; i < workerThreads; i++) {
+                results.add(executor.submit(() -> {
+                    int processed = 0;
+                    while (useCase.processNext()) {
+                        processed++;
+                    }
+                    return processed;
+                }));
             }
-            System.out.printf("worker=%s processed | %d%n", workerId, processed);
+
+            executor.shutdown();
+            int totalProcessed = 0;
+            for (Future<Integer> result : results) {
+                totalProcessed += result.get();
+            }
+            if (!executor.awaitTermination(1, TimeUnit.MINUTES)) {
+                throw new IllegalStateException("Los hilos del worker no terminaron dentro del tiempo esperado");
+            }
+            return totalProcessed;
+        } catch (InterruptedException e) {
+            executor.shutdownNow();
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Ejecución del worker interrumpida", e);
+        } catch (ExecutionException e) {
+            executor.shutdownNow();
+            Throwable cause = e.getCause();
+            if (cause instanceof RuntimeException runtimeException) {
+                throw runtimeException;
+            }
+            if (cause instanceof Error error) {
+                throw error;
+            }
+            throw new IllegalStateException("Falló un hilo del worker", cause);
+        } finally {
+            if (!executor.isTerminated()) {
+                executor.shutdownNow();
+            }
         }
     }
 }

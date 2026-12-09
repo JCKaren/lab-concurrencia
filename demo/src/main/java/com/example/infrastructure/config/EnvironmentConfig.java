@@ -40,6 +40,19 @@ public final class EnvironmentConfig {
         return value == null || value.isBlank() ? defaultValue : value;
     }
 
+    public int requirePositiveInt(String key) {
+        int value;
+        try {
+            value = Integer.parseInt(require(key));
+        } catch (NumberFormatException e) {
+            throw new IllegalStateException("La variable " + key + " debe ser un entero positivo", e);
+        }
+        if (value <= 0) {
+            throw new IllegalStateException("La variable " + key + " debe ser un entero positivo");
+        }
+        return value;
+    }
+
     private static void loadDotenvFile(Path path, Map<String, String> values) {
         try {
             List<String> lines = Files.readAllLines(path);
