@@ -3,9 +3,9 @@ services:
     image: postgres:16
     container_name: lab-db
     environment:
-      POSTGRES_DB: ${DB_NAME:-concurrencia}
-      POSTGRES_USER: ${DB_USER:-concurrencia}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-lab123}
+      POSTGRES_DB: ${DB_NAME:?DB_NAME must be set in demo/.env}
+      POSTGRES_USER: ${DB_USER:?DB_USER must be set in demo/.env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set in demo/.env}
     ports:
       - "5433:5432"           
     volumes:
@@ -24,13 +24,29 @@ services:
         condition: service_healthy  
     environment:
       PGHOST: db
-      PGDATABASE: ${DB_NAME:-concurrencia}
-      PGUSER: ${DB_USER:-concurrencia}
-      PGPASSWORD: ${DB_PASSWORD:-lab123}
+      PGDATABASE: ${DB_NAME:?DB_NAME must be set in demo/.env}
+      PGUSER: ${DB_USER:?DB_USER must be set in demo/.env}
+      PGPASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set in demo/.env}
     volumes:
       - ./db:/scripts:ro
     command: ["psql", "-v", "ON_ERROR_STOP=1", "-f", "/scripts/init.sql"]
     restart: "no"
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file:
+      - .env
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      SHARED_LOG_PATH: /shared/log.txt
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    volumes:
+      - ./shared:/shared
 
 volumes:
   pgdata:
