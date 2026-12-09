@@ -5,25 +5,24 @@ import com.example.application.port.TransactionManager;
 import javax.sql.DataSource;
 import java.sql.Connection;
 import java.sql.SQLException;
-import java.util.concurrent.Semaphore;
 import java.util.function.Supplier;
 
 public class TransactionManagerImpl implements TransactionManager {
 
     private final DataSource dataSource;
     private final ConnectionProviderImpl connectionProviderImpl;
-    private final Semaphore transactionSemaphore;
+    private final TransactionGate transactionGate;
 
     public TransactionManagerImpl(DataSource dataSource, ConnectionProviderImpl connectionProviderImpl,
-                                  Semaphore transactionSemaphore) {
+                                  TransactionGate transactionGate) {
         this.dataSource = dataSource;
         this.connectionProviderImpl = connectionProviderImpl;
-        this.transactionSemaphore = transactionSemaphore;
+        this.transactionGate = transactionGate;
     }
 
     @Override
     public <T> T inTransaction(Supplier<T> work) {
-        acquireTransactionPermit();
+        transactionGate.acquire();
         try {
             try (Connection connection = dataSource.getConnection()) {
                 connectionProviderImpl.bind(connection);
@@ -43,16 +42,7 @@ public class TransactionManagerImpl implements TransactionManager {
                 throw new RuntimeException("Error al ejecutar la transacción", e);
             }
         } finally {
-            transactionSemaphore.release();
-        }
-    }
-
-    private void acquireTransactionPermit() {
-        try {
-            transactionSemaphore.acquire();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException("Hilo interrumpido al esperar permiso para transaccionar", e);
+            transactionGate.release();
         }
     }
 

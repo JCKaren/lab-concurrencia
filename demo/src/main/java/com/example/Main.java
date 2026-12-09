@@ -10,8 +10,12 @@ import com.example.infrastructure.config.DataSourceFactory;
 import com.example.infrastructure.config.DatabaseConfig;
 import com.example.infrastructure.config.EnvironmentConfig;
 import com.example.infrastructure.file.LockedFileLogWriter;
+import com.example.infrastructure.file.UnlockedFileLogWriter;
 import com.example.infrastructure.persistence.ConnectionProviderImpl;
+import com.example.infrastructure.persistence.SemaphoreTransactionGate;
 import com.example.infrastructure.persistence.TransactionManagerImpl;
+import com.example.infrastructure.persistence.TransactionGate;
+import com.example.infrastructure.persistence.UnrestrictedTransactionGate;
 import com.example.infrastructure.persistence.repositoryimpl.InputRepositoryImpl;
 import com.example.infrastructure.persistence.repositoryimpl.ResultRepositoryImpl;
 import com.zaxxer.hikari.HikariDataSource;
@@ -34,19 +38,25 @@ public class Main {
                 environment.getOrDefault("HOSTNAME", "worker-local")
         );
         int workerThreads = environment.requirePositiveInt("WORKER_THREADS");
-        Semaphore transactionSemaphore = new Semaphore(
-                environment.requirePositiveInt("DB_MAX_CONCURRENT_TRANSACTIONS"),
-                true
-        );
+        boolean useLocks = environment.getBooleanOrDefault("USE_LOCKS", true);
+        TransactionGate transactionGate = useLocks
+                ? new SemaphoreTransactionGate(new Semaphore(
+                        environment.requirePositiveInt("DB_MAX_CONCURRENT_TRANSACTIONS"),
+                        true
+                ))
+                : new UnrestrictedTransactionGate();
 
         try (HikariDataSource dataSource = DataSourceFactory.create(DatabaseConfig.from(environment))) {
             ConnectionProviderImpl connectionProvider = new ConnectionProviderImpl();
             TransactionManagerImpl transactionManager =
-                    new TransactionManagerImpl(dataSource, connectionProvider, transactionSemaphore);
-            InputRepository inputRepository = new InputRepositoryImpl(connectionProvider);
+                    new TransactionManagerImpl(dataSource, connectionProvider, transactionGate);
+            InputRepository inputRepository = new InputRepositoryImpl(connectionProvider, useLocks);
             ResultRepository resultRepository = new ResultRepositoryImpl(connectionProvider);
             TaskProcessor taskProcessor = new UpperCaseProcessor();
-            LogWriter logWriter = new LockedFileLogWriter(Path.of(environment.require("SHARED_LOG_PATH")));
+            Path logPath = Path.of(environment.require("SHARED_LOG_PATH"));
+            LogWriter logWriter = useLocks
+                    ? new LockedFileLogWriter(logPath)
+                    : new UnlockedFileLogWriter(logPath);
 
             ProcessTaskUserCase useCase = new ProcessTaskUserCase(
                     transactionManager,
@@ -58,7 +68,13 @@ public class Main {
             );
 
             int processed = processConcurrently(useCase, workerThreads);
-            System.out.printf("worker=%s threads=%d processed | %d%n", workerId, workerThreads, processed);
+            System.out.printf(
+                    "worker=%s threads=%d locks=%s processed | %d%n",
+                    workerId,
+                    workerThreads,
+                    useLocks,
+                    processed
+            );
         }
     }
 

@@ -47,7 +47,7 @@ public class ProcessTaskUserCase {
 
     private Optional<InputTask> claimNextTask() {
         return transactionManager.inTransaction(() -> {
-            Optional<InputTask> task = inputRepository.lockNextPending();
+            Optional<InputTask> task = inputRepository.findNextPending();
             task.ifPresent(t -> inputRepository.updateStatus(t.id(), TaskStatus.IN_PROCESS));
             return task;
         });

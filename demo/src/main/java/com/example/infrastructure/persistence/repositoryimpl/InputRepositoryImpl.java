@@ -12,9 +12,7 @@ import java.util.Optional;
 
 public class InputRepositoryImpl implements InputRepository {
 
-        private final ConnectionProvider connectionProvider;
-
-    private static final String SELECT_NEXT_PENDING = """
+    private static final String SELECT_NEXT_PENDING_WITH_LOCKS = """
             SELECT id, description
             FROM input
             WHERE status = ?
@@ -23,19 +21,33 @@ public class InputRepositoryImpl implements InputRepository {
             FOR UPDATE SKIP LOCKED
             """;
 
+    private static final String SELECT_NEXT_PENDING_WITHOUT_LOCKS = """
+            SELECT id, description
+            FROM input
+            WHERE status = ?
+            ORDER BY id
+            LIMIT 1
+            """;
+
+    private final ConnectionProvider connectionProvider;
+    private final String selectNextPending;
+
     private static final String UPDATE_STATUS = """
             UPDATE input
             SET status = ?
             WHERE id = ?
             """;
 
-    public InputRepositoryImpl(ConnectionProvider connectionProvider) {
+    public InputRepositoryImpl(ConnectionProvider connectionProvider, boolean useLocks) {
         this.connectionProvider = connectionProvider;
+        this.selectNextPending = useLocks
+                ? SELECT_NEXT_PENDING_WITH_LOCKS
+                : SELECT_NEXT_PENDING_WITHOUT_LOCKS;
     }
 
     @Override
-    public Optional<InputTask> lockNextPending() {
-        try (PreparedStatement statement = connectionProvider.currentConnection().prepareStatement(SELECT_NEXT_PENDING)) {
+    public Optional<InputTask> findNextPending() {
+        try (PreparedStatement statement = connectionProvider.currentConnection().prepareStatement(selectNextPending)) {
             statement.setString(1, TaskStatus.PENDING.lowercase());
             try (ResultSet resultSet = statement.executeQuery()) {
                 if (!resultSet.next()) {

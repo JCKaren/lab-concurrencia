@@ -53,6 +53,20 @@ public final class EnvironmentConfig {
         return value;
     }
 
+    public boolean getBooleanOrDefault(String key, boolean defaultValue) {
+        String value = values.get(key);
+        if (value == null || value.isBlank()) {
+            return defaultValue;
+        }
+        if ("true".equalsIgnoreCase(value)) {
+            return true;
+        }
+        if ("false".equalsIgnoreCase(value)) {
+            return false;
+        }
+        throw new IllegalStateException("La variable " + key + " debe ser true o false");
+    }
+
     private static void loadDotenvFile(Path path, Map<String, String> values) {
         try {
             List<String> lines = Files.readAllLines(path);

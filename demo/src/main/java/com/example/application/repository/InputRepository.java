@@ -6,7 +6,7 @@ import com.example.domain.TaskStatus;
 import java.util.Optional;
 
 public interface InputRepository {
-    Optional<InputTask> lockNextPending();
+    Optional<InputTask> findNextPending();
 
     void updateStatus(int id, TaskStatus status);
 }
