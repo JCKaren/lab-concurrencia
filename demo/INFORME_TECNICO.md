@@ -154,19 +154,23 @@ El reparto desigual es normal: los workers reclaman tareas según disponibilidad
 
 También se ejecutó `mvn clean test`: cinco pruebas pasaron, incluyendo las pruebas del procesador, el flujo del caso de uso y escrituras concurrentes al archivo. `docker compose config --quiet` también pasó.
 
-### Capturas pendientes de adjuntar
+### Evidencias fotográficas
 
-Las capturas de pantalla no están guardadas en el repositorio todavía. Añadirlas a una carpeta `evidencias/` y completar esta tabla antes de entregar el informe:
+Las capturas se guardaron en formato JPEG. La captura 03 reúne en una sola imagen la consulta de resultados y el reparto por worker, por lo que no se requiere una captura separada para el reparto. La imagen de verificación adicional se usa para la evidencia del modo inseguro.
 
-| Evidencia | Archivo sugerido | Qué debe mostrar |
+| Evidencia | Archivo | Qué muestra |
 |---|---|---|
-| Cinco workers activos | `evidencias/01-compose-ps.png` | `docker compose ps` con cinco réplicas worker |
-| Logs de workers | `evidencias/02-compose-logs.png` | salida de los workers y sus resúmenes |
-| Resultados SQL | `evidencias/03-resultados.png` | `SELECT * FROM result ORDER BY date` y filas de distintos workers |
-| Conteo y unicidad | `evidencias/04-verificacion.png` | `processed = 300`, 300 resultados distintos y 0 duplicados |
-| Reparto SQL | `evidencias/05-reparto-workers.png` | conteo agrupado por `worker_identifier` |
-| Log compartido | `evidencias/06-shared-log.png` | líneas completas e intercaladas de `shared/log.txt` |
-| Comparación insegura | `evidencias/07-use-locks-false.png` | errores/estados observados al ejecutar con `USE_LOCKS=false` |
+| Cinco workers activos | [01-compose-ps.jpeg](../evidencias/01-compose-ps.jpeg) | `docker compose ps` con cinco réplicas worker ejecutándose |
+| Logs de workers | [02-compose-logs.jpeg](../evidencias/02-compose-logs.jpeg) | salida de Compose y resúmenes de los workers |
+| Resultados y reparto SQL | [03-resultados.jpeg](../evidencias/03-resultados.jpeg) | consultas SQL, 300 procesados, 300 resultados únicos, 0 duplicados y conteo por worker |
+| Resultado de los procesos terminados | [04-verificacion.jpeg](../evidencias/04-verificacion.jpeg) | estado observado con `USE_LOCKS=true`: 300 procesados y 0 `in_process` |
+| Archivo compartido | [05-shared-log.jpeg](../evidencias/05-shared-log.jpeg) | líneas completas e intercaladas del log |
+| Errores de clave única | [06-use-locks-false.jpeg](../evidencias/06-use-locks-false.jpeg) | errores `uq_result_input` al competir varios workers |
+| Detalle del estado inconsistente | [07-use-locks-false2.jpeg](../evidencias/07-use-locks-false2.jpeg) | consulta que muestra 298 inputs procesados y 2 `in_process` |
+
+El experimento inseguro se realizó con **tres procesos worker ejecutados simultáneamente desde terminal**, usando `USE_LOCKS=false`; no se ejecutó mediante `docker compose`. Esta evidencia demuestra el efecto de quitar los locks bajo concurrencia local entre procesos, pero no debe describirse como una ejecución de tres contenedores Docker.
+
+No es necesario repetirlo ni modificar `.env` para que la evidencia sea válida. Si se quisiera repetir exactamente ese experimento, cada proceso debe recibir `USE_LOCKS=false` y un `WORKER_ID` distinto; la variable de entorno explícita sobrescribe el valor de `.env`. La ejecución segura de cinco contenedores con Compose es un experimento separado y se documenta como tal.
 
 Consultas para obtener las verificaciones SQL:
 
