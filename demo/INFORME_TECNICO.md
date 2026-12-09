@@ -4,7 +4,7 @@
 
 El proyecto procesa 300 tareas de PostgreSQL con varios workers Java ejecutados en Docker Compose. En el modo seguro, `FOR UPDATE SKIP LOCKED` distribuye el trabajo; un semáforo limita transacciones por worker, y `ReentrantLock` junto con `FileChannel.lock()` protege las escrituras concurrentes al archivo compartido.
 
-Este informe describe la implementación y la evidencia revisada hasta ahora. Las capturas de pantalla de Fase G todavía deben adjuntarse donde se indica; no se presentan como evidencia imágenes que no se han generado.
+Este informe describe la implementación y la evidencia revisada hasta ahora.
 
 ## 1. Arquitectura
 
