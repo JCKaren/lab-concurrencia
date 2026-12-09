@@ -135,9 +135,11 @@ La restricción `UNIQUE(input_id)` sirve como defensa final frente a resultados 
 
 ## 7. Resultados y evidencias
 
-### Ejecución segura observada
+### Ejecución segura desde cero
 
-La salida compartida de `lab-init` confirmó que se insertaron 300 tareas en estado `pending`. En el archivo compartido se observaron 300 líneas no vacías, sin líneas malformadas ni IDs de resultado o de input repetidos, y cinco identificadores de worker:
+Se ejecutó `docker compose down -v`, se vació el log anterior y luego se construyó y arrancó el despliegue con cinco réplicas. `lab-init` terminó con código 0. Las consultas SQL confirmaron 300 inputs `processed`, 300 resultados, 300 `input_id` distintos y cero duplicados. Los cinco contenedores worker terminaron con código 0; PostgreSQL quedó saludable.
+
+El log compartido contiene 300 líneas no vacías, sin líneas malformadas ni IDs de resultado o input repetidos. Los conteos de esta ejecución fueron:
 
 | Worker ID observado | Resultados en el log |
 |---|---:|
@@ -148,9 +150,9 @@ La salida compartida de `lab-init` confirmó que se insertaron 300 tareas en est
 | `cf67e94c81e0` | 159 |
 | **Total** | **300** |
 
-El reparto desigual es normal: los workers reclaman tareas según disponibilidad y planificación. El log se abre en modo append, así que para una nueva captura debe comprobarse que no mezcle ejecuciones anteriores. La evidencia de log revisada corresponde a [shared/log.txt](./shared/log.txt).
+El reparto desigual es normal: los workers reclaman tareas según disponibilidad y planificación. Los workers emiten un aviso no fatal de SLF4J porque no hay un proveedor de logging configurado; aun así, todos procesaron tareas y terminaron correctamente. El log se abre en modo append, así que para una nueva captura debe comprobarse que no mezcle ejecuciones anteriores. La evidencia de log revisada corresponde a [shared/log.txt](./shared/log.txt).
 
-También se ejecutó `mvn clean test`: cinco pruebas pasaron, incluyendo las pruebas del procesador, el flujo del caso de uso y escrituras concurrentes al archivo.
+También se ejecutó `mvn clean test`: cinco pruebas pasaron, incluyendo las pruebas del procesador, el flujo del caso de uso y escrituras concurrentes al archivo. `docker compose config --quiet` también pasó.
 
 ### Capturas pendientes de adjuntar
 
@@ -198,10 +200,11 @@ Desde el directorio `demo/`:
 ```bash
 mvn clean test
 docker compose config --quiet
+docker compose down -v
 docker compose up --build --scale worker=5
 ```
 
-Antes de una nueva inicialización con `docker compose down -v`, guardar las evidencias: el comando elimina el volumen de PostgreSQL y `init.sql` vuelve a crear las tablas y las 300 tareas.
+Guardar primero las evidencias: `docker compose down -v` elimina el volumen de PostgreSQL y `init.sql` vuelve a crear las tablas y las 300 tareas. El directorio compartido del host no se elimina automáticamente; limpiar su log solo después de conservar la evidencia anterior.
 
 ## 10. Conclusión
 
